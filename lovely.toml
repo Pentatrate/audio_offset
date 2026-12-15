@@ -96,18 +96,19 @@ target = [
 
 [[patches]]
 [patches.pattern]
-match_indent = false
+match_indent = true
 pattern = '''
 rw:play(cs.cBeat)'''
 payload = '''
 if mods.audio_offset.config.audioOffset > 0 then
+	local isHold = { hold = true, holdRed = true, holdBlue = true }
 	local function insertSound(time, type, tap, second)
 		local beat = utilitools.timing.getBeat(time, -mods.audio_offset.config.audioOffset * 1000, utilitools.timing.getActiveTiming())
 		local lemonTweaks = mods.lemontweaks and mods.lemontweaks.enabled and sounds.block and true or false
 		if type ~= "extraTap" then
 			local sound = lemonTweaks and "block" or "click"
 			if lemonTweaks and type == "side" then sound = "side" end
-			if type == "hold" and not second then sound = "hold" end
+			if isHold[type] and not second then sound = "hold" end
 			table.insert(cs.playEvents, { angle = 0, time = beat, type = "playSound", volume = tostring(math.min(1, cs.noteVolume)), pitch = 1, sound = sound, isModAudioOffset = true })
 			cs.playEventsSorted = false
 		end
@@ -120,9 +121,10 @@ if mods.audio_offset.config.audioOffset > 0 then
 		local event = cs.playEvents[i]
 		local type = event.type
 		local time = event.time
-		if mods.audio_offset.config.audioGameplayOffset and ({ block = true, bounce = true, extraTap = true, hold = true, inverse = true, side = true })[type] then
-			insertSound(time, type, (type == "hold" and event.startTap) or (type ~= "hold" and event.tap))
-			if type == "hold" then insertSound(time + (event.duration or 1), type, event.endTap, true) end
+		local supported = { block = true, blockRed = true, blockBlue = true, bounce = true, extraTap = true, hold = true, holdRed = true, holdBlue = true, inverse = true, side = true }
+		if mods.audio_offset.config.audioGameplayOffset and supported[type] then
+			insertSound(time, type, (isHold[type] and event.startTap) or (not isHold[type] and event.tap))
+			if isHold[type] then insertSound(time + (event.duration or 1), type, event.endTap, true) end
 			if type == "bounce" then for i = 1, event.bounces or 1 do insertSound(time + (event.delay or 1) * i, type, event.tap) end end
 		elseif type == "play" then
 			event.origTime = event.time
@@ -135,7 +137,7 @@ target = "obj/GameManager.lua"
 
 [[patches]]
 [patches.pattern]
-match_indent = false
+match_indent = true
 pattern = '''Event.info[v.event.type].allowInNoVFX or 		-- allowInNoVFX, or'''
 payload = '''v.event.isModAudioOffset or					-- is hitsound but offset, or'''
 position = "after"
